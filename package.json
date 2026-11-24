@@ -10,7 +10,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Sam-Strand/mathquill.git"
+    "url": "https://github.com/Sam-Strand-org/mathquill.git"
   },
   "type": "module",
   "exports": {
