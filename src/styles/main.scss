@@ -133,7 +133,7 @@ $mq-border-style: solid !default;
     display: inline-block;
 
     .mq-cursor {
-        border-left: $mq-border-width solid var(--mq-color-cursor, #{$mq-color-cursor});
+        border-left: $mq-border-width solid var(--mq-color-cursor);
         margin-left: -$mq-border-width;
         position: relative;
         z-index: 1;
@@ -149,18 +149,18 @@ $mq-border-style: solid !default;
 
 .mq-editable-field,
 .mq-math-mode .mq-editable-field {
-    color: var(--mq-color-text, #{$mq-color-text});
-    border: $mq-border-width solid var(--mq-color-border, #{$mq-color-border});
+    color: var(--mq-color-text);
+    border: $mq-border-width solid var(--mq-color-border);
 }
 
 .mq-editable-field.mq-focused,
 .mq-math-mode .mq-editable-field.mq-focused {
-    $focus-ring: var(--mq-color-shadow-focused, #{$mq-color-shadow-focused}) 0 0 1px 2px,
-        inset var(--mq-color-shadow-inset-focused, #{$mq-color-shadow-inset-focused}) 0 0 2px 0;
+    $focus-ring: var(--mq-color-shadow-focused) 0 0 1px 2px,
+        inset var(--mq-color-shadow-inset-focused) 0 0 2px 0;
     -webkit-box-shadow: $focus-ring;
     -moz-box-shadow: $focus-ring;
     box-shadow: $focus-ring;
-    border-color: var(--mq-color-border-focused, #{$mq-color-border-focused});
+    border-color: var(--mq-color-border-focused);
 }
 
 .mq-math-mode .mq-editable-field {
@@ -170,7 +170,7 @@ $mq-border-style: solid !default;
 .mq-editable-field .mq-latex-command-input {
     color: inherit;
     font-family: $mq-font-courier;
-    border: $mq-border-width solid var(--mq-color-border, #{$mq-color-border});
+    border: $mq-border-width solid var(--mq-color-border);
     padding-right: $mq-spacing-margin-vertical;
     margin-right: $mq-spacing-margin-vertical;
     margin-left: $mq-spacing-padding;
@@ -180,7 +180,7 @@ $mq-border-style: solid !default;
     }
 
     &.mq-hasCursor {
-        border-color: var(--mq-color-border-active, #{$mq-color-border-active});
+        border-color: var(--mq-color-border-active);
     }
 }
 
@@ -267,7 +267,7 @@ $mq-border-style: solid !default;
 // ==========================================================================
 
 .mq-math-mode {
-    color: var(--mq-color-text, #{$mq-color-text});
+    color: var(--mq-color-text);
     font-variant: normal;
     font-weight: normal;
     font-style: normal;
@@ -291,7 +291,7 @@ $mq-border-style: solid !default;
 
     svg {
         // скобки и радикал — такие же символы, как остальные
-        fill: var(--mq-color-text, #{$mq-color-text});
+        fill: var(--mq-color-text);
         position: absolute;
         top: 0;
         left: 0;
@@ -305,7 +305,7 @@ $mq-border-style: solid !default;
         margin: 0;
         padding: 0;
         // дробная черта, черта корня, над-/подчёркивания рисуются рамками
-        border-color: var(--mq-color-text, #{$mq-color-text});
+        border-color: var(--mq-color-text);
         -webkit-user-select: none;
         -moz-user-select: none;
         user-select: none;
@@ -321,7 +321,7 @@ $mq-border-style: solid !default;
     }
 
     .mq-empty {
-        background: var(--mq-color-empty-bg, #{$mq-color-empty-bg});
+        background: var(--mq-color-empty-bg);
 
         &.mq-root-block {
             background: transparent;
@@ -341,7 +341,7 @@ $mq-border-style: solid !default;
         white-space: pre;
 
         &.mq-hasCursor {
-            box-shadow: inset var(--mq-color-hascursor-shadow, #{$mq-color-hasCursor-shadow}) 0 0.1em 0.2em;
+            box-shadow: inset var(--mq-color-hascursor-shadow) 0 0.1em 0.2em;
             padding: 0 $mq-spacing-padding-small;
             margin: 0 $mq-spacing-margin-negative-medium;
             min-width: 1ex;
@@ -476,7 +476,7 @@ $mq-border-style: solid !default;
     }
 
     .mq-ghost svg {
-        opacity: var(--mq-ghost-opacity, #{$mq-ghost-opacity});
+        opacity: var(--mq-ghost-opacity);
     }
 
     .mq-bracket-middle {
@@ -656,7 +656,7 @@ $mq-border-style: solid !default;
 
 .mq-math-mode .mq-overarc {
     // дуга — такая же математическая черта, как \overline: цвет символов, не рамки поля
-    border-top: $mq-border-width solid var(--mq-color-text, #{$mq-color-text});
+    border-top: $mq-border-width solid var(--mq-color-text);
     -webkit-border-top-right-radius: 50% 0.3em;
     -moz-border-radius-topright: 50% 0.3em;
     border-top-right-radius: 50% 0.3em;
@@ -669,7 +669,7 @@ $mq-border-style: solid !default;
 
 .mq-math-mode .mq-overarrow {
     min-width: 0.5em;
-    border-top: $mq-border-width solid var(--mq-color-text, #{$mq-color-text});
+    border-top: $mq-border-width solid var(--mq-color-text);
     margin-top: $mq-spacing-margin-vertical;
     padding-top: $mq-spacing-margin-medium;
     text-align: center;
@@ -713,7 +713,7 @@ $mq-border-style: solid !default;
 .mq-editable-field .mq-selection .mq-non-leaf,
 .mq-math-mode .mq-selection .mq-scaled,
 .mq-editable-field .mq-selection .mq-scaled {
-    background: var(--mq-color-selection, #{$mq-color-selection}) !important;
+    background: var(--mq-color-selection) !important;
 }
 
 // `*` нужен, чтобы цвет перебил `border-color` из общего правила выше:
@@ -722,8 +722,8 @@ $mq-border-style: solid !default;
 .mq-math-mode .mq-selection *,
 .mq-editable-field .mq-selection,
 .mq-editable-field .mq-selection * {
-    color: var(--mq-color-selection-text, #{$mq-color-selection-text});
-    border-color: var(--mq-color-selection-text, #{$mq-color-selection-text});
+    color: var(--mq-color-selection-text);
+    border-color: var(--mq-color-selection-text);
 }
 
 .mq-math-mode .mq-selection.mq-blur,
@@ -732,15 +732,15 @@ $mq-border-style: solid !default;
 .mq-editable-field .mq-selection.mq-blur .mq-non-leaf,
 .mq-math-mode .mq-selection.mq-blur .mq-scaled,
 .mq-editable-field .mq-selection.mq-blur .mq-scaled {
-    background: var(--mq-color-selection-blur, #{$mq-color-selection-blur}) !important;
+    background: var(--mq-color-selection-blur) !important;
 }
 
 .mq-math-mode .mq-selection.mq-blur,
 .mq-math-mode .mq-selection.mq-blur *,
 .mq-editable-field .mq-selection.mq-blur,
 .mq-editable-field .mq-selection.mq-blur * {
-    color: var(--mq-color-selection-text-blur, #{$mq-color-selection-text-blur});
-    border-color: var(--mq-color-selection-text-blur, #{$mq-color-selection-text-blur});
+    color: var(--mq-color-selection-text-blur);
+    border-color: var(--mq-color-selection-text-blur);
 }
 
 html body .mq-math-mode .mq-selection .mq-nthroot-container *,
