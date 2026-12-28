@@ -1,204 +1,218 @@
 /*************************************************
- * Minimal parser combinator library (after Parsimmon), used for LaTeX input.
+ * Комбинаторы для разбора LaTeX.
+ *
+ * Парсер — это обычная функция от `(input, offset)`: она либо совпадает и
+ * возвращает значение вместе с позицией сразу после совпадения, либо сообщает
+ * промах — где именно и чего ожидала. Во время разбора ничего не бросается:
+ * промах — такие же данные, поэтому альтернатива может откатиться назад, а
+ * любой составной парсер безопасно запускать с любой позиции.
+ *
+ * Единственное исключение — `parse()`: он требует, чтобы вход был прочитан
+ * целиком, и превращает промах в `LatexParseError`.
  ************************************************/
 
-function parseError(stream: string, message: string): never {
-    if (stream) {
-        stream = "'" + stream + "'"
-    } else {
-        stream = 'EOF'
-    }
-
-    throw 'Parse Error: ' + message + ' at ' + stream
+/** Парсер не совпал в позиции `at`; `wanted` — что он там ожидал. */
+export interface Mismatch {
+    readonly hit: false
+    readonly at: number
+    readonly wanted: string
 }
 
-type UnknownParserResult = any
+/** Парсер совпал на отрезке `[from, at)` и вернул `value`. */
+export interface Matched<T> {
+    readonly hit: true
+    readonly at: number
+    readonly value: T
+}
 
-type ParserBody<T> = (
-    stream: string,
-    onSuccess: (stream: string, result: T) => UnknownParserResult,
-    onFailure: (stream: string, msg: string) => UnknownParserResult
-) => T
+export type Outcome<T> = Matched<T> | Mismatch
 
-class Parser<T> {
-    _: ParserBody<T>
+type Step<T> = (input: string, at: number) => Outcome<T>
 
-    // The Parser object is a wrapper for a parser function.
-    // Externally, you use one to parse a string by calling
-    //   var result = SomeParser.parse('Me Me Me! Parse Me!')
-    // You should never call the constructor, rather you should
-    // construct your Parser from the base parsers and the
-    // parser combinator methods.
-    constructor(body: ParserBody<T>) {
-        this._ = body
+/** Бросается из `Parser#parse`, если вход не удалось прочитать до конца. */
+export class LatexParseError extends Error {
+    /** Позиция, на которой парсер остановился. */
+    readonly at: number
+    /** Что он там ожидал. */
+    readonly wanted: string
+
+    constructor(text: string, at: number, wanted: string) {
+        const where =
+            at >= text.length
+                ? 'end of input'
+                : `${JSON.stringify(text.slice(at, at + 20))} at position ${at}`
+        super(`expected ${wanted}, got ${where}`)
+        this.name = 'LatexParseError'
+        this.at = at
+        this.wanted = wanted
+    }
+}
+
+export class Parser<T> {
+    private readonly step: Step<T>
+
+    /**
+     * `step` — это и есть парсер: на входе текст и позиция, на выходе либо
+     * значение и новая позиция, либо промах. Создавайте парсеры статическими
+     * конструкторами и комбинаторами ниже, а не через `new`.
+     */
+    constructor(step: Step<T>) {
+        this.step = step
     }
 
-    parse(stream: unknown): T {
-        return this.skip(Parser.eof)._('' + stream, success, parseError)
-
-        function success(_stream: string, result: T) {
-            return result
+    /** Читает `input` целиком; при промахе бросает `LatexParseError`. */
+    parse(input: unknown): T {
+        const text = String(input)
+        const head = this.step(text, 0)
+        if (!head.hit) throw new LatexParseError(text, head.at, head.wanted)
+        if (head.at !== text.length) {
+            throw new LatexParseError(text, head.at, 'end of input')
         }
+        return head.value
     }
 
-    // -*- primitive combinators -*- //
+    /** `this`, затем `next`; функция получает значение `this`. */
+    then<Q>(next: Parser<Q> | ((value: T) => Parser<Q>)): Parser<Q> {
+        return new Parser<Q>((input, at) => {
+            const head = this.step(input, at)
+            if (!head.hit) return head
+            const tail = typeof next === 'function' ? next(head.value) : next
+            return tail.step(input, head.at)
+        })
+    }
+
+    /** Оставляет значение `this`, требует, чтобы `follower` совпал сразу после. */
+    skip<Q>(follower: Parser<Q>): Parser<T> {
+        return new Parser<T>((input, at) => {
+            const head = this.step(input, at)
+            if (!head.hit) return head
+            const tail = follower.step(input, head.at)
+            return tail.hit ? { hit: true, at: tail.at, value: head.value } : tail
+        })
+    }
+
+    /** `this` или, если не совпал, `alternative`. */
     or<Q>(alternative: Parser<Q>): Parser<T | Q> {
-        var self = this
-
-        return new Parser(function (stream, onSuccess, onFailure) {
-            return self._(stream, onSuccess, failure)
-
-            function failure(_newStream: string) {
-                return alternative._(stream, onSuccess, onFailure)
-            }
+        return new Parser<T | Q>((input, at) => {
+            const first = this.step(input, at)
+            if (first.hit) return first
+            const second = alternative.step(input, at)
+            if (second.hit) return second
+            // Обе ветки промахнулись: показываем ту, что продвинулась дальше,
+            // её сообщение указывает на действительно ошибочный символ.
+            return second.at >= first.at ? second : first
         })
     }
 
-    then<Q>(next: Parser<Q> | ((result: T) => Parser<Q>)): Parser<Q> {
-        var self = this
-
-        return new Parser<Q>(function (stream: string, onSuccess, onFailure) {
-            return self._(stream, success, onFailure) as any as Q
-
-            function success(newStream: string, result: T) {
-                var nextParser = next instanceof Parser ? next : next(result)
-                return nextParser._(newStream, onSuccess, onFailure)
-            }
+    /** Преобразует значение `this`. */
+    map<Q>(transform: (value: T) => Q): Parser<Q> {
+        return new Parser<Q>((input, at) => {
+            const head = this.step(input, at)
+            return head.hit
+                ? { hit: true, at: head.at, value: transform(head.value) }
+                : head
         })
     }
 
-    // -*- optimized iterative combinators -*- //
+    /** Подменяет значение `this` константой. */
+    result<Q>(value: Q): Parser<Q> {
+        return new Parser<Q>((input, at) => {
+            const head = this.step(input, at)
+            return head.hit ? { hit: true, at: head.at, value } : head
+        })
+    }
+
+    /**
+     * Ноль или больше совпадений. Совпадение нулевой длины завершает цикл:
+     * иначе позиция не сдвигалась бы никогда и цикл бы не кончился.
+     */
     many(): Parser<T[]> {
-        var self = this
-
-        return new Parser(function (stream, onSuccess, _onFailure) {
-            var xs: T[] = []
-            while (self._(stream, success, failure)) {
-                // continue parsing as long as the parser succeeds
+        return new Parser<T[]>((input, at) => {
+            const values: T[] = []
+            let cursor = at
+            for (;;) {
+                const next = this.step(input, cursor)
+                if (!next.hit || next.at === cursor) break
+                values.push(next.value)
+                cursor = next.at
             }
-            return onSuccess(stream, xs)
-
-            function success(newStream: string, x: T) {
-                stream = newStream
-                xs.push(x)
-                return true
-            }
-
-            function failure() {
-                return false
-            }
+            return { hit: true, at: cursor, value: values }
         })
     }
 
-    times(min: number, max?: number): Parser<T[]> {
-        if (arguments.length < 2) max = min
-        var self = this
-
-        return new Parser(function (stream, onSuccess, onFailure) {
-            var xs: T[] = []
-            var result: boolean = true
-            var failure = ''
-
-            for (var i = 0; i < min; i += 1) {
-                // TODO, this may be incorrect for parsers that return boolean
-                // (or generally, falsey) values
-                result = !!self._(stream, success, firstFailure)
-                if (!result) return onFailure(stream, failure)
+    /** От `min` до `max` совпадений (ровно `min`, если `max` не указан). */
+    times(min: number, max: number = min): Parser<T[]> {
+        return new Parser<T[]>((input, at) => {
+            const values: T[] = []
+            let cursor = at
+            let miss: Mismatch = { hit: false, at, wanted: 'more input' }
+            while (values.length < max) {
+                const next = this.step(input, cursor)
+                if (!next.hit) {
+                    miss = next
+                    break
+                }
+                values.push(next.value)
+                // Совпадение нулевой длины повторять нельзя: останавливаемся.
+                if (next.at === cursor) break
+                cursor = next.at
             }
-
-            for (; i < (max as number) && result; i += 1) {
-                self._(stream, success, secondFailure)
-            }
-
-            return onSuccess(stream, xs)
-
-            function success(newStream: string, x: T) {
-                xs.push(x)
-                stream = newStream
-                return true
-            }
-
-            function firstFailure(newStream: string, msg: string) {
-                failure = msg
-                stream = newStream
-                return false
-            }
-
-            function secondFailure(_newStream: string, _msg: string) {
-                return false
-            }
+            if (values.length < min) return miss
+            return { hit: true, at: cursor, value: values }
         })
     }
 
-    // -*- higher-level combinators -*- //
-    result<Q>(res: Q): Parser<Q> {
-        return this.then(Parser.succeed(res))
+    /** От нуля до `max` совпадений. */
+    atMost(max: number): Parser<T[]> {
+        return this.times(0, max)
     }
-    atMost(n: number) {
-        return this.times(0, n)
-    }
-    atLeast(n: number) {
-        var self = this
-        return self.times(n).then(function (start) {
-            return self.many().map(function (end) {
-                return start.concat(end)
-            })
+
+    /** Не меньше `min` совпадений. */
+    atLeast(min: number): Parser<T[]> {
+        return new Parser<T[]>((input, at) => {
+            const head = this.times(min).step(input, at)
+            if (!head.hit) return head
+            const tail = this.many().step(input, head.at)
+            return tail.hit
+                ? {
+                      hit: true,
+                      at: tail.at,
+                      value: head.value.concat(tail.value),
+                  }
+                : tail
         })
     }
 
-    map<Q>(fn: (result: T) => Q): Parser<Q> {
-        return this.then(function (result) {
-            return Parser.succeed(fn(result))
+    /** Совпадает с литералом `text`. */
+    static string(text: string): Parser<string> {
+        const width = text.length
+        return new Parser<string>((input, at) =>
+            input.startsWith(text, at)
+                ? { hit: true, at: at + width, value: text }
+                : { hit: false, at, wanted: JSON.stringify(text) }
+        )
+    }
+
+    /**
+     * Совпадает с `pattern` с текущей позиции. Шаблон применяется к остатку
+     * строки, поэтому его собственные якоря (`^`) работают как обычно.
+     */
+    static regex(pattern: RegExp): Parser<string> {
+        return new Parser<string>((input, at) => {
+            const match = pattern.exec(input.slice(at))
+            if (!match) return { hit: false, at, wanted: String(pattern) }
+            return { hit: true, at: at + match[0].length, value: match[0] }
         })
     }
 
-    skip<Q>(two: Parser<Q>): Parser<T> {
-        return this.then(function (result) {
-            return two.result(result)
-        })
+    /** Совпадает с пустотой и отдаёт `value`. */
+    static succeed<Q>(value: Q): Parser<Q> {
+        return new Parser<Q>((_input, at) => ({ hit: true, at, value }))
     }
 
-    // -*- primitive parsers -*- //
-    static string(str: string): Parser<string> {
-        var len = str.length
-        var expected = "expected '" + str + "'"
-
-        return new Parser(function (stream, onSuccess, onFailure) {
-            var head = stream.slice(0, len)
-
-            if (head === str) {
-                return onSuccess(stream.slice(len), head)
-            } else {
-                return onFailure(stream, expected)
-            }
-        })
-    }
-
-    static regex(re: RegExp): Parser<string> {
-        var expected = 'expected ' + re
-
-        return new Parser(function (stream, onSuccess, onFailure) {
-            var match = re.exec(stream)
-
-            if (match) {
-                var result = match[0]
-                return onSuccess(stream.slice(result.length), result)
-            } else {
-                return onFailure(stream, expected)
-            }
-        })
-    }
-
-    static succeed<Q>(result: Q): Parser<Q> {
-        return new Parser(function (stream: string, onSuccess) {
-            return onSuccess(stream, result)
-        })
-    }
-
-    static fail(msg: string): Parser<never> {
-        return new Parser(function (stream, _, onFailure) {
-            return onFailure(stream, msg) as never
-        })
+    /** Никогда не совпадает; `wanted` объясняет, что ожидалось. */
+    static fail(wanted: string): Parser<never> {
+        return new Parser<never>((_input, at) => ({ hit: false, at, wanted }))
     }
 
     static letter = Parser.regex(/^[a-z]/i)
@@ -208,33 +222,24 @@ class Parser<T> {
     static whitespace = Parser.regex(/^\s+/)
     static optWhitespace = Parser.regex(/^\s*/)
 
-    static any: Parser<string> = new Parser(function (
-        stream,
-        onSuccess,
-        onFailure
-    ) {
-        if (!stream) return onFailure(stream, 'expected any character')
+    /** Забирает ровно один символ. */
+    static any: Parser<string> = new Parser<string>((input, at) =>
+        at < input.length
+            ? { hit: true, at: at + 1, value: input.charAt(at) }
+            : { hit: false, at, wanted: 'any character' }
+    )
 
-        return onSuccess(stream.slice(1), stream.charAt(0))
-    })
+    /** Забирает всё, что осталось. */
+    static all: Parser<string> = new Parser<string>((input, at) => ({
+        hit: true,
+        at: input.length,
+        value: input.slice(at),
+    }))
 
-    static all: Parser<string> = new Parser(function (
-        stream,
-        onSuccess,
-        _onFailure
-    ) {
-        return onSuccess('', stream)
-    })
-
-    static eof: Parser<string> = new Parser(function (
-        stream,
-        onSuccess,
-        onFailure
-    ) {
-        if (stream) return onFailure(stream, 'expected EOF')
-
-        return onSuccess(stream, stream)
-    })
+    /** Совпадает только в конце входа. */
+    static eof: Parser<string> = new Parser<string>((input, at) =>
+        at === input.length
+            ? { hit: true, at, value: '' }
+            : { hit: false, at, wanted: 'end of input' }
+    )
 }
-
-export { Parser }

@@ -72,16 +72,25 @@ export class Scroller {
         this.cancelAnimation?.()
         this.cancelAnimation = undefined
         const start = rootEl.scrollLeft
-        animate(this.ctrlr.options.scrollAnimationDuration ?? 100, (progress, scheduleNext, cancel) => {
-            if (progress >= 1) {
-                this.cancelAnimation = undefined
-                rootEl.scrollLeft = Math.round(start + scrollBy)
-                this.setOverflowClasses()
-            } else {
-                this.cancelAnimation = cancel
-                scheduleNext()
+        let finished = false
+        const finish = () => {
+            finished = true
+            this.cancelAnimation = undefined
+            rootEl.scrollLeft = Math.round(start + scrollBy)
+            this.setOverflowClasses()
+        }
+        const animation = animate(
+            this.ctrlr.options.scrollAnimationDuration ?? 100,
+            (progress) => {
+                if (progress >= 1) {
+                    finish()
+                    return
+                }
                 rootEl.scrollLeft = Math.round(start + progress * scrollBy)
             }
-        })
+        )
+        // При нулевой длительности анимация завершится синхронно внутри
+        // `animate` — отменять уже нечего.
+        if (!finished) this.cancelAnimation = animation.cancel
     }
 }
