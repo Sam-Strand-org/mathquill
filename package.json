@@ -23,10 +23,6 @@
       "types": "./dist/vue/index.d.ts",
       "development": "./src/vue/index.ts",
       "default": "./dist/vue.js"
-    },
-    "./mathquill.css": {
-      "development": "./src/styles/main.scss",
-      "default": "./dist/mathquill.css"
     }
   },
   "devDependencies": {

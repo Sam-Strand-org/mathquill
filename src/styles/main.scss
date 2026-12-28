@@ -57,7 +57,7 @@ $mq-color-hasCursor-shadow: darkgray !default;
 //
 // Перебить можно откуда угодно выше поля — с `:root.theme-dark`, с контейнера
 // темы, с самого поля. Если стили библиотеки подключены в слой
-// (`@import 'mathquill/mathquill.css' layer(vendor)`), любое объявление вне
+// (`@import 'mathquill' layer(vendor)`), любое объявление вне
 // слоя выигрывает независимо от специфичности.
 :root {
     --mq-color-text: #{$mq-color-text};
